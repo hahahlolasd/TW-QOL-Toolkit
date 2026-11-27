@@ -1,7 +1,7 @@
 # The West QOL Toolkit
 
 [![Install](https://img.shields.io/badge/Install-Tampermonkey%20userscript-brightgreen?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js)
-![Version](https://img.shields.io/badge/version-1.10-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-1.12-blue?style=for-the-badge)
 ![Languages](https://img.shields.io/badge/languages-English%20%7C%20Magyar-orange?style=for-the-badge)
 
 **Quality-of-life tools for the browser game [The West](https://www.the-west.net/).** One userscript that fixes annoying parts of the market, adds useful fields to the top bar, and helps you keep track of your deals. Every feature can be switched off individually in the settings.
@@ -23,6 +23,7 @@
 - **Sell warning** – when you open the bid window to sell an item to a buyer, it gets a big red "Are you sure you want to sell 1000 x Grain for $100,000 to <player>?" line, so a misclick cannot sell your stock. The price follows the bid field.
 
   ![Sell warning](screenshots/sell-warning.png)
+- **Bid again** – the game hides the *Place a bid* button on offers where you are already the highest bidder. The toolkit shows it again in the *Buy offers* tab (only on active offers of other players where you are the highest bidder) and in the *Bids* tab (on your active bids; the game removes the button from every active row there, and that tab does not say who is the highest bidder). Its dialog works like the game's own: *Cash* / *Bank account* send the bid, *Cancel* sends nothing, and an amount above the immediate purchase price is only sent after you confirm the exact purchase price. Whether the game accepts a second bid and how it refunds the first one is up to the game's server.
 - **Sold icons** – sold offers in the *Sell* tab show the dollar icon again.
 
 ### Sell and "Want to buy" dialog helpers
@@ -49,6 +50,10 @@ The same works in the "Want to buy" dialog, with **Buy for free** and **Buy for 
 - **Cash limit** – in the settings you can enter an amount. No warning is shown while your cash is at or below it; above it, the warning appears. 0 warns for any cash.
 
 ![Duel settings](screenshots/duel-settings.png)
+
+### Cheapest offers
+
+A *Cheapest offers* bar under the search box of the *Buy offers* tab loads the first few pages of the market sorted by immediate purchase price per piece (a few requests, spaced out) and lists them grouped by seller, with the price as a percentage of the shop price. Offers below the shop price are highlighted, products can be hidden, offers with a seller comment show an *i* with the comment, and clicking a row searches for that item. It never buys anything.
 
 ### Top bar
 - **XP needed field** – shows the XP missing for the next level next to the coin. Click it for the XP gained today, a history of recent days, and an XP target (every day / until a date) with the daily XP you still need.

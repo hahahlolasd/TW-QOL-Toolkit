@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West QOL Toolkit
 // @namespace    local.thewest.qoltoolkit
-// @version      1.10
+// @version      1.12
 // @homepageURL  https://github.com/hahahlolasd/TW-QOL-Toolkit
 // @updateURL    https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
 // @downloadURL  https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
@@ -39,7 +39,8 @@
       { key: 'marketTabBuyName', type: 'text', perWorld: true, ph: 'e.g. For sale', title: 'Name of the tab with items for sale', text: 'The tab where you buy from other players (the game calls it "Buy offers"). Leave it empty for the default name. Saved for this world only.' },
       { key: 'marketTabSellName', type: 'text', perWorld: true, ph: 'e.g. Wanted', title: 'Name of the tab with wanted items', text: 'The tab where you sell to other players (the game calls it "Sell offers"). Leave it empty for the default name. Saved for this world only.' },
       { key: 'fixSoldIcons', title: 'Sold icons', text: 'Sold offers in the Sell tab show the dollar icon again.' },
-      { key: 'sellHelper', title: 'Sell dialog helper buttons', text: 'Two buttons in the sell and "want to buy" dialogs: "Sell/Buy for free" (shop price of the stack) and "Sell/Buy for market price" (enter a price per piece), and a price per piece field you can type into (it follows the total price and the other way round).' }
+      { key: 'sellHelper', title: 'Sell dialog helper buttons', text: 'Two buttons in the sell and "want to buy" dialogs: "Sell/Buy for free" (shop price of the stack) and "Sell/Buy for market price" (enter a price per piece), and a price per piece field you can type into (it follows the total price and the other way round).' },
+      { key: 'rebidIcon', title: 'Bid again as highest bidder', text: 'Shows the "Place a bid" button again on offers in the buy tab where you are already the highest bidder and on active offers in the bids tab (the game hides it there). A bid is only sent after you click "Cash" or "Bank account" in its dialog.' }
     ] },
     { group: 'Top bar', items: [
       { key: 'topbarXp', title: 'XP needed field', text: 'Extra field left of the coin: XP missing for the next level. Click it for today\'s XP, history and an XP target.' },
@@ -55,6 +56,11 @@
     { group: 'Prices', items: [
       { key: 'fairPrice', title: 'Market price of products', text: 'Shows the market price of a product in its details popup: your hourly rate divided by the products you find in an hour-long job. Open any job window once so the toolkit can learn your product bonus.' },
       { key: 'fairHourlyRate', type: 'number', def: 8000, title: 'Hourly farming rate', text: 'Dollars per hour used for the market price of products.' }
+    ] },
+    { group: 'Market search', items: [
+      { key: 'cheapListings', title: 'Cheapest offers button', text: 'Adds a bar to the category list of the market\'s buy tab that lists the cheapest offers of the whole market by immediate purchase price per piece, grouped by seller (to spot players selling off their stuff).' },
+      { key: 'cheapHideProducts', def: false, title: 'Hide products in the cheapest offers', text: 'The cheapest offers list starts with the products (items that job finds give, like charcoal or vodka) hidden. You can still switch it in the list itself.' },
+      { key: 'cheapPages', type: 'number', def: 4, title: 'Pages to scan', text: 'How many pages (31 offers each) the cheapest offers list loads. Each page is one request to the game; 1 to 10.' }
     ] },
     { group: 'Duels', items: [
       { key: 'duelCashWarn', title: 'Cash warning before a duel', text: 'Asks for confirmation before a duel is added to your job queue while you carry cash.' },
@@ -125,6 +131,43 @@
  "Cash limit for the warning": "A figyelmeztetés készpénz-határa",
  "No warning while the cash in your hands is at most this amount. 0 warns whenever you carry any cash.": "Nincs figyelmeztetés, amíg a nálad lévő készpénz legfeljebb ennyi. A 0 minden esetben figyelmeztet, ha van nálad készpénz.",
  "Cash in hand": "Készpénz nálad",
+ "Bid again as highest bidder": "Újralicitálás, ha te vagy a legmagasabb licitáló",
+ "Shows the \"Place a bid\" button again on offers in the buy tab where you are already the highest bidder and on active offers in the bids tab (the game hides it there). A bid is only sent after you click \"Cash\" or \"Bank account\" in its dialog.": "Újra megjeleníti a \"Licitálás\" gombot a vásárlás fül azon ajánlatainál, ahol te vagy a legmagasabb licitáló, és a licitek fül aktív ajánlatainál (a játék elrejti). Licit csak akkor megy el, ha a párbeszédablakban a \"Készpénz\" vagy a \"Bankszámla\" gombra kattintasz.",
+ "Place a bid": "Licitálás",
+ "Purchase item at auction": "Tárgy vásárlása árverésen",
+ "Description: %1": "Megjegyzés: %1",
+ "Immediate purchase price: $ %1": "Azonnali vételár: $ %1",
+ "Minimum bid: $ %1": "Legkisebb licit: $ %1",
+ "Auction concludes: %1": "Az árverés vége: %1",
+ "Your bid:": "Licited:",
+ "Cash": "Készpénz",
+ "Bank account": "Bankszámla",
+ "Cancel": "Mégsem",
+ "Confirm": "Megerősítés",
+ "Yes": "Igen",
+ "No": "Nem",
+ "The amount you entered exceeds the immediate purchase price. Do you instead wish to bid the exact purchase price of $ %1?": "A megadott összeg meghaladja az azonnali vételárat. Inkább pontosan az azonnali vételárat ($ %1) licitálod?",
+ "You have won this item at an auction.": "Megnyerted ezt a tárgyat az árverésen.",
+ "You have posted your bid.": "Leadtad a licitedet.",
+ "Cheapest offers": "Legolcsóbb ajánlatok",
+ "Comment of the seller": "Az eladó megjegyzése",
+ "Hide products": "Termékek elrejtése",
+ "Hide products in the cheapest offers": "Termékek elrejtése a legolcsóbb ajánlatoknál",
+ "The cheapest offers list starts with the products (items that job finds give, like charcoal or vodka) hidden. You can still switch it in the list itself.": "A legolcsóbb ajánlatok listája a termékek (a munkák által adott tárgyak, pl. faszén vagy vodka) elrejtésével indul. Magában a listában még átkapcsolhatod.",
+ "Only offers below the shop price": "Csak a bolti ár alatti ajánlatok",
+ "offers": "ajánlat",
+ "below the shop price": "bolti ár alatt",
+ "pc": "db",
+ "No offers found.": "Nincs ajánlat.",
+ "Scanning page %1 of %2 ...": "Keresés: %1. oldal / %2 ...",
+ "The game did not answer.": "A játék nem válaszolt.",
+ "%1 offers (cheapest %2 pages, price per piece)": "%1 ajánlat (legolcsóbb %2 oldal, darabár)",
+ "Close": "Bezár",
+ "Market search": "Piaci keresés",
+ "Cheapest offers button": "Legolcsóbb ajánlatok gomb",
+ "Adds a bar to the category list of the market's buy tab that lists the cheapest offers of the whole market by immediate purchase price per piece, grouped by seller (to spot players selling off their stuff).": "Gomb a piac vásárlás fülén, amely az egész piac legolcsóbb ajánlatait listázza azonnali vételár szerint, eladónként csoportosítva (hogy kiszúrd, aki kiárusítja a cuccait).",
+ "Pages to scan": "Beolvasott oldalak",
+ "How many pages (31 offers each) the cheapest offers list loads. Each page is one request to the game; 1 to 10.": "Hány oldalt (oldalanként 31 ajánlat) tölt be a lista. Minden oldal egy kérés a játék felé; 1-10.",
  "You are carrying %1 in cash!": "Nálad van %1 készpénz!",
  "If you lose this duel, you can lose part of it. Deposit it in the bank first, or duel anyway.": "Ha elveszíted ezt a párbajt, elvesztheted egy részét. Előbb tedd be a bankba, vagy párbajozz mégis.",
  "Do not warn me again this session": "Ebben a munkamenetben ne figyelmeztess többször",
@@ -2769,10 +2812,265 @@
   }
 
   // ======================================================================================================
+  // MODULE: cheapest offers (the market search sorted by the immediate purchase price, grouped by seller)
+  // ======================================================================================================
+  function moduleCheapListings() {
+    const $ = W.jQuery;
+    let running = false;
+    const money = function (n) {
+      return '$' + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, lang() === 'hu' ? '.' : ',');
+    };
+    const esc = function (s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    const itemOf = function (id) { try { return W.ItemManager.get(id); } catch (e) { return null; } };
+
+    function fetchPage(n, cb) {
+      const cat = $('#mpb_offercat', W.MarketWindow && W.MarketWindow.DOM).data('value');
+      const req = { pattern: '', nav: n === 1 ? 'first' : 'next', page: n, sort: 'buynow', order: 'asc', type: '', level_range_min: 0, level_range_max: 999,
+        usable: false, has_effect: false, visibility: typeof cat === 'number' ? cat : 2, direction_sell: true, direction_buy: false };
+      W.Ajax.remoteCall('building_market', 'search', req, function (json) {
+        if (!json || json.error) return cb(null);
+        cb(json.msg && json.msg.search_result ? json.msg.search_result : [], !!(json.msg && json.msg.next));
+      });
+    }
+
+    function open() {
+      if (running) return;
+      running = true;
+      const pages = Math.min(10, Math.max(1, Number(cfg.cheapPages) || 4));
+      const rows = [];
+      let onlyBelow = false, hideProducts = !!cfg.cheapHideProducts;
+      const body = $('<div style="width:520px;"></div>');
+      const bar = $('<div style="margin-bottom:6px;font-size:11px;"></div>');
+      const status = $('<span></span>');
+      const only = $('<label style="margin-left:12px;cursor:pointer;"><input type="checkbox" style="vertical-align:middle;"> ' + esc(T('Only offers below the shop price')) + '</label>');
+      const noProd = $('<label style="margin-left:12px;cursor:pointer;white-space:nowrap;"><input type="checkbox" style="vertical-align:middle;"> ' + esc(T('Hide products')) + '</label>');
+      noProd.find('input').prop('checked', hideProducts);
+      bar.append(status, $('<div style="margin-top:3px;"></div>').append(only.css('margin-left', 0), noProd));
+      const list = $('<div style="max-height:340px;overflow-y:auto;border:1px solid #8a6b3d;background:rgba(255,255,255,.25);padding:2px 4px;"></div>');
+      body.append(bar, list);
+      let dlg = null;
+
+      function render() {
+        const groups = {};
+        rows.forEach(function (o) {
+          const it = itemOf(o.item_id), shop = it && it.sell_price ? it.sell_price : 0;
+          const unit = o.max_price / Math.max(1, o.item_count);
+          const r = { o: o, it: it, shop: shop, unit: unit, good: shop > 0 && unit < shop };
+          if (onlyBelow && !r.good) return;
+          if (hideProducts && it && it.type === 'yield') return;
+          (groups[o.seller_player_id] = groups[o.seller_player_id] || { name: o.seller_name, id: o.seller_player_id, rows: [], good: 0 });
+          groups[o.seller_player_id].rows.push(r);
+          if (r.good) groups[o.seller_player_id].good++;
+        });
+        const arr = Object.keys(groups).map(function (k) { return groups[k]; })
+          .sort(function (a, b) { return b.good - a.good || b.rows.length - a.rows.length; });
+        let html = '';
+        arr.forEach(function (g) {
+          html += '<div style="margin-top:6px;font-weight:bold;color:#5a2d0c;border-bottom:1px solid #8a6b3d;">' + esc(g.name) + ' <span style="font-weight:normal;color:#6b5a3a;">#' + esc(g.id) +
+            ' – ' + g.rows.length + ' ' + esc(T('offers')) + (g.good ? ', ' + g.good + ' ' + esc(T('below the shop price')) : '') + '</span></div>';
+          g.rows.forEach(function (r) {
+            const nm = r.it && r.it.name ? r.it.name : '#' + r.o.item_id;
+            const img = r.it && r.it.image ? '<img src="' + esc(r.it.image) + '" style="width:22px;height:22px;vertical-align:middle;margin-right:4px;">' : '';
+            html += '<div class="twqol-cheap-row" data-name="' + esc(nm) + '" style="cursor:pointer;padding:1px 2px;font-size:11px;' + (r.good ? 'background:rgba(90,160,60,.22);' : '') + '">' +
+              img + '<span style="display:inline-block;width:195px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;vertical-align:middle;">' + esc(r.o.item_count) + '× ' + esc(nm) + '</span>' +
+              '<span style="display:inline-block;width:95px;text-align:right;vertical-align:middle;">' + money(r.o.max_price) + '</span>' +
+              '<span style="display:inline-block;width:80px;text-align:right;vertical-align:middle;">' + money(r.unit) + '/' + esc(T('pc')) + '</span>' +
+              '<span style="display:inline-block;width:60px;text-align:right;vertical-align:middle;color:' + (r.good ? '#2d6a14' : '#6b5a3a') + ';">' + (r.shop ? Math.round(r.unit / r.shop * 100) + '%' : '-') + '</span>' +
+              '<span class="twqol-cheap-note" data-desc="' + esc(r.o.description || '') + '" style="display:inline-block;width:20px;text-align:center;vertical-align:middle;">' +
+              (r.o.description ? '<span style="display:inline-block;width:14px;height:14px;line-height:14px;border-radius:7px;background:#7a4a1c;color:#f6e7c1;font:bold 10px/14px Georgia,serif;">i</span>' : '') + '</span></div>';
+          });
+        });
+        list.html(html || '<div style="padding:8px;font-size:11px;">' + esc(T('No offers found.')) + '</div>');
+        list.find('.twqol-cheap-note').each(function () {
+          const d = String($(this).attr('data-desc') || '');
+          if (d && $.fn.addMousePopup) $(this).addMousePopup('<b>' + esc(T('Comment of the seller')) + '</b><br>' + esc(d).replace(/\n/g, '<br>'));
+          else if (d) this.title = d;
+        });
+        list.find('.twqol-cheap-row').on('click', function () {
+          try {
+            const box = $('.marketplace .market-buy .iSearchbox input').first();
+            box.val($(this).data('name'));
+            $('.marketplace .market-buy .iconBut_mpb_refresh').first().click();
+            if (dlg && dlg.hide) dlg.hide();
+          } catch (e) {}
+        });
+      }
+      only.find('input').on('change', function () { onlyBelow = this.checked; render(); });
+      noProd.find('input').on('change', function () { hideProducts = this.checked; render(); });
+
+      try {
+        dlg = new W.west.gui.Dialog(T('Cheapest offers'), body);
+        dlg.addButton(T('Close'), function () {});
+        dlg.show();
+      } catch (e) { running = false; return; }
+      status.text(T('Scanning page %1 of %2 ...', 1, pages));
+      render();
+
+      let n = 1;
+      const step = function () {
+        fetchPage(n, function (res, more) {
+          if (!res) { status.text(T('The game did not answer.')); running = false; return; }
+          res.forEach(function (o) { if (o.max_price > 0) rows.push(o); });
+          render();
+          if (n >= pages || !more) { status.text(T('%1 offers (cheapest %2 pages, price per piece)', rows.length, n)); running = false; return; }
+          n++;
+          status.text(T('Scanning page %1 of %2 ...', n, pages));
+          setTimeout(step, 800);
+        });
+      };
+      step();
+    }
+
+    // a bar in the category list of the buy tab, looking like the game's own category bars (right under the search box)
+    function addButton() {
+      const box = $('.marketplace .market-buy #mpb_marketoffers .searchbox').first();
+      if (!box.length || $('.marketplace .market-buy .twqol-cheap-btn').length) return;
+      const bar = $('<div class="tw2gui_accordion_categorybar twqol-cheap-btn accordiongroup_marketBuy accordion_closed" style="cursor:pointer;position:relative;">' +
+        '<div class="accordion_right"></div><div class="accordion_left_closed"></div><span class="accordion_label"></span>' +
+        '<span style="position:absolute;left:7px;top:4px;width:13px;height:13px;border-radius:7px;background:#46301a;color:#ffd96b;font:bold 11px/13px Arial,sans-serif;text-align:center;">$</span></div>');
+      bar.find('.accordion_label').text(T('Cheapest offers'));
+      bar.on('click', open);
+      box.after(bar);
+    }
+
+    return function () {
+      if (!cfg.cheapListings) return;
+      let queued = false;
+      new MutationObserver(function () {
+        if (!queued && document.querySelector('.marketplace .market-buy')) { queued = true; requestAnimationFrame(function () { queued = false; try { addButton(); } catch (e) {} }); }
+      }).observe(document.body || document.documentElement, { childList: true, subtree: true });
+    };
+  }
+
+  // ======================================================================================================
+  // MODULE: "Place a bid" again (Buy offers tab: where you are already the highest bidder; Bids tab: on active offers)
+  // The game hides the bid / watch / pick-up icons of such rows (prepareData clears them). The game's own bid dialog and
+  // bid function are private, so this module draws its own icon next to the row's icons and a dialog like the game's,
+  // and sends the same request the game sends. Nothing is ever sent without a click on "Cash" or "Bank account".
+  // ======================================================================================================
+  function moduleRebid() {
+    const $ = W.jQuery;
+    const sending = {};   // offers with a bid request in flight (no double submission)
+    // the two tables that show such rows: where the rows and their icon cell are, and what the game does after a bid
+    const TABLES = {
+      Buy: { onlyHighest: true, row: 'div.marketOffersData_', cell: 'div.mpb_pickup', after: function (id) { $('div.marketOffersData_' + id, W.MarketWindow.DOM).remove(); } },
+      Offer: { onlyHighest: false, row: 'div.marketBidsData_', cell: 'div.mpo_pickup', after: function () { if (W.MarketWindow.Offer && W.MarketWindow.Offer.initData) W.MarketWindow.Offer.initData(); } }
+    };
+    const esc = function (s) { return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+    const fmt = function (n) {
+      try { if (typeof W.format_money === 'function') return W.format_money(n); } catch (e) {}
+      return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, lang() === 'hu' ? '.' : ',');
+    };
+    const say = function (text, ok) { new W.UserMessage(text, ok ? W.UserMessage.TYPE_SUCCESS : W.UserMessage.TYPE_ERROR).show(); };
+    // the next possible bid, the same formula the game's own dialog uses
+    const nextBid = function (o) { return o.auction_price ? Math.max(o.auction_price - 1, o.current_bid || 0) + 1 : o.max_price; };
+
+    function send(o, tbl, bidtype, amount) {
+      const id = o.market_offer_id;
+      if (sending[id]) return;
+      sending[id] = true;
+      const done = function () { delete sending[id]; };
+      setTimeout(done, 20000);
+      W.Ajax.remoteCall('building_market', 'bid', { bidtype: bidtype, bid: amount, market_offer_id: id, direction: o.direction }, function (resp) {
+        done();
+        try {
+          if (!resp || resp.error) return say((resp && resp.msg) || T('The game did not answer.'), false);
+          const msg = resp.msg || {};
+          say(T(resp.instantBuy || msg.instantBuy ? 'You have won this item at an auction.' : 'You have posted your bid.'), true);
+          if (msg.money) W.Character.setMoney(msg.money);
+          if (msg.deposit) W.Character.setDeposit(msg.deposit);
+          W.EventHandler.signal('inventory_changed');
+          tbl.after(id);
+        } catch (e) { console.error('[The West QOL Toolkit] rebid', e); }
+      }, W.MarketWindow);
+    }
+
+    function openDialog(o, tbl) {
+      if (sending[o.market_offer_id] || $('#twqol_rebid_money').length) return;   // one dialog / one request at a time
+      const start = nextBid(o);
+      const hasMax = o.max_price !== null && o.max_price !== undefined;
+      function submit(bidtype) {
+        if (sending[o.market_offer_id]) return;
+        const amount = parseInt(String($('#twqol_rebid_money').val()).replace(/\D/g, ''), 10) || 0;
+        if (hasMax && amount > o.max_price) {   // exactly what the game's own dialog does: offer the exact purchase price instead
+          new W.west.gui.Dialog(T('Confirm'), "<div class='txcenter'>" + esc(T('The amount you entered exceeds the immediate purchase price. Do you instead wish to bid the exact purchase price of $ %1?', fmt(o.max_price))) + '</div>')
+            .addButton(T('Yes'), function () { send(o, tbl, bidtype, o.max_price); })
+            .addButton(T('No'))
+            .show();
+          return;
+        }
+        send(o, tbl, bidtype, amount);
+      }
+      let when = '';
+      try { when = typeof Date.prototype.toDateTimeString === 'function' ? new Date(o.auction_end_date * 1000).toDateTimeString() : new Date(o.auction_end_date * 1000).toLocaleString(); } catch (e) {}
+      const html = "<div class='txcenter twqol-rebid-box'>" +
+        (o.description ? esc(T('Description: %1', String(o.description))) + '<br />' : '') +
+        (hasMax ? esc(T('Immediate purchase price: $ %1', fmt(o.max_price))) + '<br />' : '') +
+        (o.auction_price ? esc(T('Minimum bid: $ %1', fmt(nextBid(o)))) + '<br />' : '') +
+        (when ? esc(T('Auction concludes: %1', when)) + '<br />' : '') +
+        esc(T('Your bid:')) + "$<input type='text' id='twqol_rebid_money' class='input_layout' style='text-align: center;' size='7' value='" + esc(start) + "' />&nbsp;&nbsp;" +
+        // like the game's own dialog: the immediate purchase price next to the input, a click puts it into the input
+        (hasMax ? "<span class='linkstyle twqol-rebid-max' title='" + esc(T('Immediate purchase price')) + "'>(" + esc(fmt(o.max_price)) + ')</span>' : '') + '</div>';
+      new W.west.gui.Dialog(T('Purchase item at auction'), html)
+        .addButton(T('Cash'), function () { submit(0); })
+        .addButton(T('Bank account'), function () { submit(1); })
+        .addButton(T('Cancel'))
+        .show();
+      $('.twqol-rebid-max').off('click').on('click', function () { $('#twqol_rebid_money').val(String(o.max_price)); });
+    }
+
+    // called after the game has drawn the table (it has also prepared the offers: isFinished, currentBid, ...)
+    function decorate(data, tbl) {
+      if (!Array.isArray(data) || !W.MarketWindow || !W.MarketWindow.DOM) return;
+      const me = String(W.Character && W.Character.playerId);
+      data.forEach(function (o) {
+        if (!o || o.direction !== 'SELL' || o.isFinished) return;
+        // Buy offers: rows where you are the highest bidder. Bids tab: its data has no such flag and the game draws the bid
+        // icon there for every active offer (its own code removes it again by mistake), so every active offer gets it back.
+        if (tbl.onlyHighest && !o.is_highest_bidder) return;
+        if (String(o.seller_player_id) === me) return;
+        const cell = $(tbl.row + o.market_offer_id, W.MarketWindow.DOM).find(tbl.cell).first();
+        if (!cell.length || cell.find('.twqol-rebid').length) return;   // row not drawn, or already has the icon
+        $('<img class="twqol-rebid" src="https://westen.innogamescdn.com/images/icons/bid.png" alt="" style="cursor:pointer;" />')
+          .attr('title', T('Place a bid'))
+          .on('click', function (ev) { ev.preventDefault(); openDialog(o, tbl); })
+          .prependTo(cell);
+      });
+    }
+
+    function install(name) {
+      let tries = 0;
+      const t = setInterval(function () {
+        tries++;
+        const M = W.MarketWindow && W.MarketWindow[name];
+        if (M && typeof M.updateTable === 'function' && W.UserMessage && W.west && W.west.gui) {
+          clearInterval(t);
+          const flags = W.__twQolRebid = W.__twQolRebid || {};
+          if (flags[name] || M.updateTable.__twQolRebid) return;   // never wrap twice
+          flags[name] = true;
+          const orig = M.updateTable;   // whatever is installed now (other scripts wrap this function too): we only add to its result
+          const wrapped = function (data) {
+            const r = orig.apply(this, arguments);
+            try { decorate(data, TABLES[name]); } catch (e) { console.error('[The West QOL Toolkit] rebid', e); }
+            return r;
+          };
+          wrapped.__twQolRebid = true;
+          M.updateTable = wrapped;
+        } else if (tries > 480) clearInterval(t);
+      }, 500);
+    }
+
+    return function () {
+      if (!cfg.rebidIcon) return;
+      Object.keys(TABLES).forEach(install);
+    };
+  }
+
+  // ======================================================================================================
   // START
   // ======================================================================================================
   function startAll() {
-    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn].forEach(function (m) {
+    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn, moduleCheapListings, moduleRebid].forEach(function (m) {
       try { m(CORE)(); } catch (e) { console.error('[The West QOL Toolkit]', e); }
     });
     // settings button in the game's right-side menu column (where other scripts keep their buttons)
