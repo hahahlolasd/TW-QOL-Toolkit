@@ -2829,13 +2829,13 @@
     // The game's own popup of the field (what the bonds are for) stays; the list of the numbers is added under it.
     function tip(box, found, have, max) {
       const pop = box._mpopup;
-      if (!pop || typeof pop.text !== 'string') return;
-      if (box.__twqolTip0 === undefined) box.__twqolTip0 = pop.text;
+      if (!pop || typeof pop.text !== 'string') return false;
+      if (pop.text.indexOf('twqol-bondlist') < 0) box.__twqolTip0 = pop.text;   // the game's own text (it may set it again later)
       const row = function (a, b, bold) {
         return '<div style="display:flex;justify-content:space-between;gap:14px;' + (bold ? 'font-weight:bold;' : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
       };
       const num = function (x) { return fmt(x); };
-      let h = '<div style="max-width:250px;margin-top:8px;padding-top:6px;border-top:1px solid #a89268;">' +
+      let h = '<div class="twqol-bondlist" style="max-width:250px;margin-top:8px;padding-top:6px;border-top:1px solid #a89268;">' +
         row(T('Bonds you have'), have, true);
       if (found.rows.length) {
         h += '<div style="margin-top:4px;"><b>' + T('Bonds in envelopes') + '</b></div>';
@@ -2848,6 +2848,7 @@
       }
       h += row(T('Maximum'), max) + '</div>';
       pop.text = box.__twqolTip0 + h;
+      return true;
     }
 
     let last = null, lastText = null;
@@ -2869,14 +2870,35 @@
         last = null;
       }
       const text = total > 0 ? '+' + fmt(total) : '';
+      // the popup is refreshed on every run: the game may add or reset it after we first looked (that was a missing list)
+      const tipped = tip(box, found, v.textContent.trim(), l.textContent.replace('/', '').trim());
       const key = text + '|' + v.textContent + '|' + l.textContent + '|' + box.clientWidth;
-      if (key === lastText) return;
-      lastText = key;
+      if (key === lastText && tipped) return;
+      lastText = tipped ? key : null;
       e.textContent = text;
-      tip(box, found, v.textContent.trim(), l.textContent.replace('/', '').trim());
       if (total > 0) fit(box, total);
       else { v.style.removeProperty('font-size'); l.style.removeProperty('font-size'); }
       last = total;
+    }
+
+    // Update at once (not only on the 1.5 s timer) when the game changes the bonds number or the inventory,
+    // e.g. after something is bought with bonds or an envelope is opened.
+    function watch() {
+      const later = function () { setTimeout(paint, 0); };
+      try {
+        const box = document.getElementById('bonds');
+        if (box && W.MutationObserver) new W.MutationObserver(function (m) {
+          if (m.some(function (x) { return x.target.id !== ID && !(x.target.parentNode && x.target.parentNode.id === ID); })) later();
+        }).observe(box, { childList: true, characterData: true, subtree: true });
+      } catch (e) {}
+      ['handleChanges', 'updateChanges', 'addItem', 'removeItem'].forEach(function (name) {
+        const f = W.Bag && W.Bag[name];
+        if (typeof f !== 'function' || f.__twQolEnv) return;
+        const wrapped = function () { const r = f.apply(this, arguments); later(); return r; };
+        Object.keys(f).forEach(function (k) { wrapped[k] = f[k]; });
+        wrapped.__twQolEnv = true;
+        W.Bag[name] = wrapped;
+      });
     }
 
     return function () {
@@ -2884,7 +2906,7 @@
       let tries = 0;
       const t = setInterval(function () {
         tries++;
-        if (document.getElementById('bonds') && W.Bag && W.Bag.loaded) { clearInterval(t); paint(); setInterval(paint, 1500); }
+        if (document.getElementById('bonds') && W.Bag && W.Bag.loaded) { clearInterval(t); paint(); setInterval(paint, 1500); watch(); }
         else if (tries > 240) clearInterval(t);
       }, 500);
     };
