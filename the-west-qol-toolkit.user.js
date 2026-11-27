@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West QOL Toolkit
 // @namespace    local.thewest.qoltoolkit
-// @version      1.13
+// @version      1.14
 // @homepageURL  https://github.com/hahahlolasd/TW-QOL-Toolkit
 // @updateURL    https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
 // @downloadURL  https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
@@ -44,6 +44,7 @@
     ] },
     { group: 'Top bar', items: [
       { key: 'topbarXp', title: 'XP needed field', text: 'Extra field left of the coin: XP missing for the next level. Click it for today\'s XP, history and an XP target.' },
+      { key: 'bondEnvelopes', title: 'Envelope bonds', text: 'Adds the bonds that are inside the envelopes in your inventory to the bonds field of the top bar (shown in light green after the bonds you have).' },
       { key: 'topbarMarket', title: 'Money on the market field', text: 'Extra field right of the coin: the money waiting for you on the market.' }
     ] },
     { group: 'Notification bar', items: [
@@ -138,6 +139,13 @@
  "The game adds 20 seconds to the cooldown timers of the bandits, so a bandit shows e.g. 1:30, then jumps to about 1:49 and becomes ready 20 seconds after the time shown. This removes the extra 20 seconds (the \"New bandits\" countdown is not changed).": "A játék 20 másodpercet ad a banditák várakozási időzítőihez, így egy bandita pl. 1:30-at mutat, aztán átugrik kb. 1:49-re, és a kijelzett idő után 20 másodperccel lesz kész. Ez elveszi a plusz 20 másodpercet (az \"Új banditák\" visszaszámlálás nem változik).",
  "Smooth bandit countdown": "Egyenletes bandita-visszaszámlálás",
  "The game refreshes the bandit cooldown timers only every 2 seconds, so they freeze and then skip seconds. This refreshes them every second.": "A játék a banditák várakozási időzítőit csak 2 másodpercenként frissíti, ezért megállnak, majd átugranak másodperceket. Ez másodpercenként frissíti őket.",
+ "Envelope bonds": "Borítékban lévő kötvények",
+ "Adds the bonds that are inside the envelopes in your inventory to the bonds field of the top bar (shown in light green after the bonds you have).": "A táskádban lévő borítékokban levő kötvényeket hozzáadja a felső sáv kötvény mezőjéhez (világoszölddel, a meglévő kötvényeid után).",
+ "Bonds you have": "Meglévő kötvényeid",
+ "Bonds in envelopes": "Borítékban lévő kötvények",
+ "Total in envelopes": "Összesen a borítékokban",
+ "Together": "Együtt",
+ "Maximum": "Maximum",
  "Bandit cooldown fix": "Bandita-várakozás javítása",
  "After a bandit duel the game locks other bandits again that were ready or nearly ready (it reuses outdated timers). This keeps their real cooldowns. It only changes the order of the answer the game already received; it sends nothing and skips no cooldown.": "Egy bandita elleni párbaj után a játék újra zárolja a többi, már kész vagy majdnem kész banditát (elavult időzítőket használ újra). Ez meghagyja a valódi várakozásukat. Csak a játék által már megkapott válasz sorrendjét módosítja; nem küld semmit, és nem hagy ki várakozást.",
  "Bid again as highest bidder": "Újralicitálás, ha te vagy a legmagasabb licitáló",
@@ -739,6 +747,7 @@
   // The new bar is built from slices of the game's own picture, so it looks exactly like the original.
   const XP_X = 331;       // the XP field (left of the coin)
   const SHIFT = 136;      // one field plus its 6px gap
+  const WIDEN = 12;       // extra width of the bonds field and of the market money field (three 4px strips of plain wood)
 
   const thousands = () => {
     const t = (document.getElementById('deposit') || {}).textContent || '';
@@ -775,8 +784,9 @@
   }
 
   // an extra field: wood copied from inside the field covers the icon of the copied field, then our own label
-  function extraField(id, x, url, coverSrcX, label) {
-    const box = div(BOX + 'top:0;height:44px;left:' + x + 'px;width:130px;cursor:pointer;');
+  function extraField(id, x, url, coverSrcX, label, extra) {
+    extra = extra || 0;
+    const box = div(BOX + 'top:0;height:44px;left:' + x + 'px;width:' + (130 + extra) + 'px;cursor:pointer;');
     box.id = id;
     const cover = div(BOX + 'left:4px;top:4px;width:44px;height:23px;' +
       'background:' + url + ' -' + coverSrcX + 'px -4px no-repeat;');
@@ -784,7 +794,7 @@
       'font:bold 12px/21px Arial,Verdana,sans-serif;color:rgb(248,197,124);text-shadow:0 1px 1px #000;');
     if (label) lab.textContent = label;
     // same box as the game's own fields (content-box: 94px + 25px / 10px padding)
-    const val = div(BOX + 'left:1px;top:5px;width:94px;height:21px;padding:0 10px 0 25px;text-align:right;' +
+    const val = div(BOX + 'left:1px;top:5px;width:' + (94 + extra) + 'px;height:21px;padding:0 10px 0 25px;text-align:right;' +
       'color:rgb(248,197,124);font:17.3333px/normal Arial,Verdana,sans-serif;');
     val.id = id + '_val';
     box.append(cover, lab, val);
@@ -794,7 +804,10 @@
   function build(bar) {
     const L = cfg.topbarXp ? SHIFT : 0;         // room added left of the coin
     const R = cfg.topbarMarket ? SHIFT : 0;     // room added at the right end
-    if (!L && !R) return true;                  // nothing to change
+    const EB = cfg.bondEnvelopes ? WIDEN : 0;   // the bonds field gets wider (room for the envelope bonds)
+    const EM = R ? WIDEN : 0;                   // so does the market money field
+    const D = L + EB;                           // everything right of the bonds field moves by this much
+    if (!L && !R && !EB) return true;           // nothing to change
     const url = getComputedStyle(bar).backgroundImage; // bar.png with the game's own cache parameter
     if (!url || url === 'none') return false;
 
@@ -807,29 +820,44 @@
 
     // 1. the wider bar, drawn from slices of the original picture (source x -> new x). Without the new fields
     //    the slices add up to the original bar.
-    const parts = [slice(url, 0, 325, 0)];                       // left cap, bonds, nuggets
-    if (L) parts.push(slice(url, 189, 136, 325));                // gap + a field: the XP field
-    parts.push(slice(url, 325, 86, 325 + L));                    // coin
-    parts.push(slice(url, 411, 130, 411 + L));                   // cash
-    parts.push(slice(url, 541, 136, 541 + L));                   // gap + bank
-    if (R) parts.push(slice(url, 541, 136, 677 + L));            // gap + a field: the market money field
-    parts.push(slice(url, 677, 52, 677 + L + R));                // right cap
+    // A wider field is made by repeating a strip of plain wood from the inside of the field (between its icon and its text).
+    const parts = [];
+    if (EB) {
+      parts.push(slice(url, 0, 99, 0));                          // left cap and the icon of the bonds field
+      for (let i = 0; i < EB / 4; i++) parts.push(slice(url, 85, 4, 99 + i * 4));
+      parts.push(slice(url, 99, 226, 99 + EB));                  // rest of the bonds field and the nuggets
+    } else parts.push(slice(url, 0, 325, 0));                    // left cap, bonds, nuggets
+    if (L) parts.push(slice(url, 189, 136, 325 + EB));           // gap + a field: the XP field
+    parts.push(slice(url, 325, 86, 325 + D));                    // coin
+    parts.push(slice(url, 411, 130, 411 + D));                   // cash
+    parts.push(slice(url, 541, 136, 541 + D));                   // gap + bank
+    if (R) {                                                     // gap + a field: the market money field
+      parts.push(slice(url, 541, 63, 677 + D));
+      for (let i = 0; i < EM / 4; i++) parts.push(slice(url, 590, 4, 740 + D + i * 4));
+      parts.push(slice(url, 604, 73, 740 + D + EM));
+    }
+    parts.push(slice(url, 677, 52, 677 + D + R + EM));           // right cap
     parts.reverse().forEach((d) => bar.insertBefore(d, bar.firstChild));
-    bar.style.setProperty('width', (729 + L + R) + 'px');
-    bar.style.setProperty('margin-left', -(365 + L) + 'px');     // the coin stays where it was
+    bar.style.setProperty('width', (729 + D + R + EM) + 'px');
+    bar.style.setProperty('margin-left', -(365 + D) + 'px');     // the coin stays where it was
     bar.style.setProperty('background-image', 'none');
 
     // 2. the game's own elements to their places (bonds and nuggets stay where the game has them)
-    if (L) {
+    if (EB) {
+      const nug = document.getElementById('nuggets');
+      if (nug) nug.style.setProperty('left', (parseFloat(getComputedStyle(nug).left) + EB) + 'px', 'important');
+      place('bonds', 60, 94 + EB, 25, 10);
+    }
+    if (D) {
       const setLeft = (id, left) => { const e = document.getElementById(id); if (e) e.style.setProperty('left', left + 'px', 'important'); };
-      setLeft('buy', 328 + L);        // coin button
-      setLeft('money', 412 + L);      // cash
-      setLeft('deposit', 548 + L);    // bank
+      setLeft('buy', 328 + D);        // coin button
+      setLeft('money', 412 + D);      // cash
+      setLeft('deposit', 548 + D);    // bank
     }
 
     // 3. XP field (copy of the nugget field: its nugget icon is covered)
     if (L) {
-      const xp = extraField(XP_ID, XP_X, url, 270, 'XP');
+      const xp = extraField(XP_ID, XP_X + EB, url, 270, 'XP');
       xp.box.addEventListener('click', toggleXpWindow);
       bar.appendChild(xp.box);
       try {
@@ -841,7 +869,7 @@
 
     // 4. money on the market field (copy of the bank field: its icon is covered)
     if (R) {
-      const mkf = extraField(MK_ID, 683 + L, url, 617, null);
+      const mkf = extraField(MK_ID, 683 + D, url, 617, null, EM);
       mkf.lab.style.backgroundImage = 'url("' + (W.to_cdn ? W.to_cdn('images/icons/bid.png') : '/images/icons/bid.png') + '")';
       mkf.lab.style.backgroundRepeat = 'no-repeat';
       mkf.lab.style.backgroundPosition = 'center';
@@ -2751,6 +2779,118 @@
   }
 
   // ======================================================================================================
+  // MODULE: bonds in envelopes (added to the bonds field of the top bar)
+  // ======================================================================================================
+  function moduleEnvelopeBonds() {
+    const ID = 'twqol_envbonds';
+    const thousands = function () {
+      const t = (document.getElementById('deposit') || {}).textContent || '';
+      return t.indexOf(',') >= 0 && t.indexOf('.') < 0 ? ',' : '.';
+    };
+    const fmt = function (n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, thousands()); };
+
+    // The envelopes are yield items whose short name ends in "_letter" and whose use text starts with the number of
+    // bonds ("25 bonds", "550 Kötvény", ...). Reading the number from the use text and not from a name list keeps this
+    // correct for every language and for envelope types added later.
+    function count() {
+      const items = (W.Bag && W.Bag.items_by_id) || null;
+      if (!items) return null;
+      let sum = 0;
+      const rows = [];
+      for (const id in items) {
+        const it = items[id];
+        const o = it && it.obj;
+        if (!o || o.type !== 'yield' || !/_letter$/.test(o.short || '') || !Array.isArray(o.usebonus)) continue;
+        const m = /^\s*(\d[\d.,]*)\s/.exec(String(o.usebonus[0] || ''));
+        const n = m ? parseInt(m[1].replace(/[.,]/g, ''), 10) : NaN;
+        const c = Number(it.count);
+        if (isFinite(n) && isFinite(c) && c > 0) { sum += n * c; rows.push({ name: o.name || '', per: n, count: c }); }
+      }
+      rows.sort(function (a, b) { return b.per - a.per; });
+      return { sum: sum, rows: rows };
+    }
+
+    // Shrinks the three parts of the field until they fit into the space the game gives the text.
+    function fit(box, total) {
+      const v = box.querySelector('.bond_value'), l = box.querySelector('.bond_limit'), e = box.querySelector('#' + ID);
+      if (!v || !l || !e) return;
+      const avail = Math.max(40, box.clientWidth - 35);   // the game pads the field: 25px left, 10px right
+      let k = 1;
+      const apply = function () {
+        v.style.setProperty('font-size', (15.5 * k).toFixed(1) + 'px', 'important');
+        l.style.setProperty('font-size', (11 * k).toFixed(1) + 'px', 'important');
+        e.style.setProperty('font-size', (11.5 * k).toFixed(1) + 'px', 'important');
+      };
+      apply();
+      const width = function () { return v.offsetWidth + e.offsetWidth + l.offsetWidth; };
+      while (width() > avail - 6 && k > 0.4) { k -= 0.04; apply(); }
+    }
+
+    // The game's own popup of the field (what the bonds are for) stays; the list of the numbers is added under it.
+    function tip(box, found, have, max) {
+      const pop = box._mpopup;
+      if (!pop || typeof pop.text !== 'string') return;
+      if (box.__twqolTip0 === undefined) box.__twqolTip0 = pop.text;
+      const row = function (a, b, bold) {
+        return '<div style="display:flex;justify-content:space-between;gap:14px;' + (bold ? 'font-weight:bold;' : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
+      };
+      const num = function (x) { return fmt(x); };
+      let h = '<div style="max-width:250px;margin-top:8px;padding-top:6px;border-top:1px solid #a89268;">' +
+        row(T('Bonds you have'), have, true);
+      if (found.rows.length) {
+        h += '<div style="margin-top:4px;"><b>' + T('Bonds in envelopes') + '</b></div>';
+        found.rows.forEach(function (r) {
+          h += row(r.count + ' × ' + r.name + ' (' + num(r.per) + ')', num(r.count * r.per));
+        });
+        h += row(T('Total in envelopes'), '+' + num(found.sum), true);
+        const haveN = parseInt(String(have).replace(/\D/g, ''), 10);
+        if (isFinite(haveN)) h += row(T('Together'), num(haveN + found.sum), true);
+      }
+      h += row(T('Maximum'), max) + '</div>';
+      pop.text = box.__twqolTip0 + h;
+    }
+
+    let last = null, lastText = null;
+    function paint() {
+      const box = document.getElementById('bonds');
+      if (!box) return;
+      const v = box.querySelector('.bond_value'), l = box.querySelector('.bond_limit');
+      if (!v || !l) return;
+      const found = count();
+      if (found === null) return;
+      const total = found.sum;
+      let e = document.getElementById(ID);
+      if (!e) {
+        e = document.createElement('span');
+        e.id = ID;
+        e.style.cssText = 'color:#8fdc6a;white-space:nowrap;margin-left:3px;';
+        box.style.setProperty('white-space', 'nowrap', 'important');   // keep bonds, envelopes and maximum on one line
+        v.parentNode.insertBefore(e, l);
+        last = null;
+      }
+      const text = total > 0 ? '+' + fmt(total) : '';
+      const key = text + '|' + v.textContent + '|' + l.textContent + '|' + box.clientWidth;
+      if (key === lastText) return;
+      lastText = key;
+      e.textContent = text;
+      tip(box, found, v.textContent.trim(), l.textContent.replace('/', '').trim());
+      if (total > 0) fit(box, total);
+      else { v.style.removeProperty('font-size'); l.style.removeProperty('font-size'); }
+      last = total;
+    }
+
+    return function () {
+      if (!cfg.bondEnvelopes) return;
+      let tries = 0;
+      const t = setInterval(function () {
+        tries++;
+        if (document.getElementById('bonds') && W.Bag && W.Bag.loaded) { clearInterval(t); paint(); setInterval(paint, 1500); }
+        else if (tries > 240) clearInterval(t);
+      }, 500);
+    };
+  }
+
+  // ======================================================================================================
   // MODULE: warn before a duel is queued while carrying cash
   // ======================================================================================================
   function moduleDuelWarn() {
@@ -3173,7 +3313,7 @@
   // START
   // ======================================================================================================
   function startAll() {
-    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn, moduleCheapListings, moduleRebid, moduleNpcCooldownFix].forEach(function (m) {
+    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn, moduleCheapListings, moduleRebid, moduleNpcCooldownFix, moduleEnvelopeBonds].forEach(function (m) {
       try { m(CORE)(); } catch (e) { console.error('[The West QOL Toolkit]', e); }
     });
     // settings button in the game's right-side menu column (where other scripts keep their buttons)
