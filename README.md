@@ -1,7 +1,7 @@
 # The West QOL Toolkit
 
 [![Install](https://img.shields.io/badge/Install-Tampermonkey%20userscript-brightgreen?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js)
-![Version](https://img.shields.io/badge/version-1.12-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-1.13-blue?style=for-the-badge)
 ![Languages](https://img.shields.io/badge/languages-English%20%7C%20Magyar-orange?style=for-the-badge)
 
 **Quality-of-life tools for the browser game [The West](https://www.the-west.net/).** One userscript that fixes annoying parts of the market, adds useful fields to the top bar, and helps you keep track of your deals. Every feature can be switched off individually in the settings.
@@ -45,6 +45,9 @@ The same works in the "Want to buy" dialog, with **Buy for free** and **Buy for 
 
 ![Duel cash warning](screenshots/duel-warning.png)
 
+- **Bandit cooldown fix** – after a bandit duel the game used outdated timers and locked other bandits that were ready or almost ready again. This keeps their real cooldowns. It only reorders the answer the game already received; it sends no requests and skips no cooldown.
+- **Bandit timer without 20 extra seconds** – the game adds 20 seconds to each bandit's cooldown timer, so the time first shown jumps up and the bandit unlocks later than displayed. This removes the extra 20 seconds (the "New bandits" countdown is unchanged).
+- **Smooth bandit countdown** – the game refreshes the bandit cooldown labels only every 2 seconds, so they freeze and then skip. This refreshes them every second.
 - **Cash warning before a duel** – when you queue a duel against a player while carrying cash, a standard game dialog with a red exclamation mark shows how much you are carrying. Choose **Duel anyway** or **Cancel duel**. NPC bandit duels start instantly in the game and are not affected.
 - **Do not warn me again this session** – tick the box to silence the warning until you close the game tab.
 - **Cash limit** – in the settings you can enter an amount. No warning is shown while your cash is at or below it; above it, the warning appears. 0 warns for any cash.

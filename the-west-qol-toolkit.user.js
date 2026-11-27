@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West QOL Toolkit
 // @namespace    local.thewest.qoltoolkit
-// @version      1.12
+// @version      1.13
 // @homepageURL  https://github.com/hahahlolasd/TW-QOL-Toolkit
 // @updateURL    https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
 // @downloadURL  https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
@@ -63,6 +63,9 @@
       { key: 'cheapPages', type: 'number', def: 4, title: 'Pages to scan', text: 'How many pages (31 offers each) the cheapest offers list loads. Each page is one request to the game; 1 to 10.' }
     ] },
     { group: 'Duels', items: [
+      { key: 'npcCooldownFix', title: 'Bandit cooldown fix', text: 'After a bandit duel the game locks other bandits again that were ready or nearly ready (it reuses outdated timers). This keeps their real cooldowns. It only changes the order of the answer the game already received; it sends nothing and skips no cooldown.' },
+      { key: 'npcTimerBuffer', title: 'Bandit timer without 20 extra seconds', text: 'The game adds 20 seconds to the cooldown timers of the bandits, so a bandit shows e.g. 1:30, then jumps to about 1:49 and becomes ready 20 seconds after the time shown. This removes the extra 20 seconds (the "New bandits" countdown is not changed).' },
+      { key: 'npcTimerSmooth', title: 'Smooth bandit countdown', text: 'The game refreshes the bandit cooldown timers only every 2 seconds, so they freeze and then skip seconds. This refreshes them every second.' },
       { key: 'duelCashWarn', title: 'Cash warning before a duel', text: 'Asks for confirmation before a duel is added to your job queue while you carry cash.' },
       { key: 'duelCashLimit', type: 'number', min: 0, def: 0, title: 'Cash limit for the warning', text: 'No warning while the cash in your hands is at most this amount. 0 warns whenever you carry any cash.' }
     ] }
@@ -131,6 +134,12 @@
  "Cash limit for the warning": "A figyelmeztetés készpénz-határa",
  "No warning while the cash in your hands is at most this amount. 0 warns whenever you carry any cash.": "Nincs figyelmeztetés, amíg a nálad lévő készpénz legfeljebb ennyi. A 0 minden esetben figyelmeztet, ha van nálad készpénz.",
  "Cash in hand": "Készpénz nálad",
+ "Bandit timer without 20 extra seconds": "Bandita-időzítő a plusz 20 másodperc nélkül",
+ "The game adds 20 seconds to the cooldown timers of the bandits, so a bandit shows e.g. 1:30, then jumps to about 1:49 and becomes ready 20 seconds after the time shown. This removes the extra 20 seconds (the \"New bandits\" countdown is not changed).": "A játék 20 másodpercet ad a banditák várakozási időzítőihez, így egy bandita pl. 1:30-at mutat, aztán átugrik kb. 1:49-re, és a kijelzett idő után 20 másodperccel lesz kész. Ez elveszi a plusz 20 másodpercet (az \"Új banditák\" visszaszámlálás nem változik).",
+ "Smooth bandit countdown": "Egyenletes bandita-visszaszámlálás",
+ "The game refreshes the bandit cooldown timers only every 2 seconds, so they freeze and then skip seconds. This refreshes them every second.": "A játék a banditák várakozási időzítőit csak 2 másodpercenként frissíti, ezért megállnak, majd átugranak másodperceket. Ez másodpercenként frissíti őket.",
+ "Bandit cooldown fix": "Bandita-várakozás javítása",
+ "After a bandit duel the game locks other bandits again that were ready or nearly ready (it reuses outdated timers). This keeps their real cooldowns. It only changes the order of the answer the game already received; it sends nothing and skips no cooldown.": "Egy bandita elleni párbaj után a játék újra zárolja a többi, már kész vagy majdnem kész banditát (elavult időzítőket használ újra). Ez meghagyja a valódi várakozásukat. Csak a játék által már megkapott válasz sorrendjét módosítja; nem küld semmit, és nem hagy ki várakozást.",
  "Bid again as highest bidder": "Újralicitálás, ha te vagy a legmagasabb licitáló",
  "Shows the \"Place a bid\" button again on offers in the buy tab where you are already the highest bidder and on active offers in the bids tab (the game hides it there). A bid is only sent after you click \"Cash\" or \"Bank account\" in its dialog.": "Újra megjeleníti a \"Licitálás\" gombot a vásárlás fül azon ajánlatainál, ahol te vagy a legmagasabb licitáló, és a licitek fül aktív ajánlatainál (a játék elrejti). Licit csak akkor megy el, ha a párbeszédablakban a \"Készpénz\" vagy a \"Bankszámla\" gombra kattintasz.",
  "Place a bid": "Licitálás",
@@ -3067,10 +3076,104 @@
   }
 
   // ======================================================================================================
+  // MODULE: bandit (NPC duel) cooldown fix
+  // After a bandit duel the server returns the list with the new bandit last, while the Duels window keeps the other bandits
+  // in their old rows. The game then swaps the OLD objects (with an outdated arrival_delta) back in, so bandits that were
+  // (nearly) ready get a new cooldown. Fix: put the response's bandits in the order the rows are shown in BEFORE the game's
+  // callback runs; then the game's swap never happens. Only the order of the answer the game already got is changed:
+  // no extra request, nothing is cloned, no cooldown is skipped.
+  // ======================================================================================================
+  function moduleNpcCooldownFix() {
+    // fresh: the bandits of the answer, shownIds: the ids of the bandit boxes in the order of the rows on screen
+    function reorder(fresh, shownIds) {
+      const byId = new Map(fresh.map(function (n) { return [String(n.duelnpc_id), n]; }));
+      const slots = shownIds.map(function (id) {
+        const n = byId.get(id);
+        if (n) byId.delete(id);
+        return n || null;
+      });
+      const rest = Array.from(byId.values());   // new bandits fill the slots that were left open, the others follow
+      return slots.map(function (n) { return n || rest.shift(); }).filter(Boolean).concat(rest);
+    }
+    function install() {
+      const A = W.Ajax;
+      if (W.__twQolNpcFix || !A || typeof A.remoteCall !== 'function') return false;
+      W.__twQolNpcFix = true;
+      const original = A.remoteCall;   // whatever is installed now (our other hooks, other scripts): we only add to it
+      const wrapped = function (win, action, params, callback) {
+        const args = Array.prototype.slice.call(arguments);
+        if (win === 'duel' && action === 'duel_npc' && typeof callback === 'function') {
+          args[3] = function (json) {
+            try {
+              if (json && !json.error && json.npcs && Array.isArray(json.npcs.npcs)) {
+                const shown = Array.prototype.map.call(W.document.querySelectorAll('.duel-npcduel .dl_npc_box'), function (el) { return el.id.replace('dl_npc_box_', ''); });
+                json.npcs.npcs = reorder(json.npcs.npcs, shown);
+              }
+            } catch (e) { console.warn('[The West QOL Toolkit] bandit cooldown fix', e); }
+            return callback.apply(this, arguments);
+          };
+        }
+        return original.apply(this, args);
+      };
+      // keep the markers of our other hooks, so they do not wrap the function a second time
+      Object.keys(original).forEach(function (k) { if (k.indexOf('__twQol') === 0) wrapped[k] = original[k]; });
+      wrapped.__twQolNpc = true;
+      A.remoteCall = wrapped;
+      return true;
+    }
+
+    // The game queues every bandit row timer with 20 extra seconds (Game.getClientTime() + time left + 20), so a bandit
+    // with 90 s left first shows 1:30, then jumps to about 1:49 and unlocks 20 s later than shown. The timer (npcTimer) is
+    // private, but it is a Ticker created with the game's npcListTick function: our Ticker wrapper recognises that one
+    // ticker by the function's source and takes the 20 s off the times queued on it. Other tickers are not touched.
+    function installTimerFix() {
+      const Orig = W.Ticker;
+      if (W.__twQolTickerFix || typeof Orig !== 'function') return false;
+      W.__twQolTickerFix = true;
+      const isNpcTick = function (fn) {
+        try { const src = Function.prototype.toString.call(fn); return src.indexOf('dln_ready_in_time') >= 0 && src.indexOf('dln_npcduel_') >= 0; } catch (e) { return false; }
+      };
+      const Wrapped = function (fn) {
+        const t = new Orig(...arguments);
+        try {
+          if (typeof fn === 'function' && isNpcTick(fn)) {
+            if (cfg.npcTimerBuffer && typeof t.add2Queue === 'function') {
+              const add = t.add2Queue;
+              t.add2Queue = function (id, time) { return add.call(this, id, Number(time) - 20); };
+            }
+            if (cfg.npcTimerSmooth && typeof t.setPeriod === 'function') {
+              const setPeriod = t.setPeriod;
+              t.setPeriod = function (ms) { return setPeriod.call(this, Math.min(Number(ms) || 1000, 1000)); };
+              t.setPeriod(1000);
+            }
+          }
+        } catch (e) { console.warn('[The West QOL Toolkit] bandit timer fix', e); }
+        return t;
+      };
+      Wrapped.prototype = Orig.prototype;
+      Object.keys(Orig).forEach(function (k) { Wrapped[k] = Orig[k]; });
+      Wrapped.__twQolWrapped = true;
+      W.Ticker = Wrapped;
+      return true;
+    }
+    function poll(fn, done) {
+      let tries = 0;
+      const t = setInterval(function () {
+        tries++;
+        if (fn() || done() || tries > 480) clearInterval(t);
+      }, 500);
+    }
+    return function () {
+      if (cfg.npcCooldownFix) poll(install, function () { return !!W.__twQolNpcFix; });
+      if (cfg.npcTimerBuffer || cfg.npcTimerSmooth) poll(installTimerFix, function () { return !!W.__twQolTickerFix; });
+    };
+  }
+
+  // ======================================================================================================
   // START
   // ======================================================================================================
   function startAll() {
-    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn, moduleCheapListings, moduleRebid].forEach(function (m) {
+    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn, moduleCheapListings, moduleRebid, moduleNpcCooldownFix].forEach(function (m) {
       try { m(CORE)(); } catch (e) { console.error('[The West QOL Toolkit]', e); }
     });
     // settings button in the game's right-side menu column (where other scripts keep their buttons)
