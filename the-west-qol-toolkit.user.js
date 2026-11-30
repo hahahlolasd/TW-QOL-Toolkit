@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West QOL Toolkit
 // @namespace    local.thewest.qoltoolkit
-// @version      1.14
+// @version      1.14.1
 // @homepageURL  https://github.com/hahahlolasd/TW-QOL-Toolkit
 // @updateURL    https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
 // @downloadURL  https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
@@ -2881,8 +2881,8 @@
       last = total;
     }
 
-    // Update at once (not only on the 1.5 s timer) when the game changes the bonds number or the inventory,
-    // e.g. after something is bought with bonds or an envelope is opened.
+    // Update at once (not only on the timer) when the game changes the bonds number. The inventory is only polled:
+    // other scripts (TWIR) rebuild the game's Bag functions from their source text, so those must not be wrapped.
     function watch() {
       const later = function () { setTimeout(paint, 0); };
       try {
@@ -2891,14 +2891,6 @@
           if (m.some(function (x) { return x.target.id !== ID && !(x.target.parentNode && x.target.parentNode.id === ID); })) later();
         }).observe(box, { childList: true, characterData: true, subtree: true });
       } catch (e) {}
-      ['handleChanges', 'updateChanges', 'addItem', 'removeItem'].forEach(function (name) {
-        const f = W.Bag && W.Bag[name];
-        if (typeof f !== 'function' || f.__twQolEnv) return;
-        const wrapped = function () { const r = f.apply(this, arguments); later(); return r; };
-        Object.keys(f).forEach(function (k) { wrapped[k] = f[k]; });
-        wrapped.__twQolEnv = true;
-        W.Bag[name] = wrapped;
-      });
     }
 
     return function () {
@@ -2906,7 +2898,7 @@
       let tries = 0;
       const t = setInterval(function () {
         tries++;
-        if (document.getElementById('bonds') && W.Bag && W.Bag.loaded) { clearInterval(t); paint(); setInterval(paint, 1500); watch(); }
+        if (document.getElementById('bonds') && W.Bag && W.Bag.loaded) { clearInterval(t); paint(); setInterval(paint, 1000); watch(); }
         else if (tries > 240) clearInterval(t);
       }, 500);
     };
