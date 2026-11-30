@@ -1,7 +1,7 @@
 # The West QOL Toolkit
 
 [![Install](https://img.shields.io/badge/Install-Tampermonkey%20userscript-brightgreen?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js)
-![Version](https://img.shields.io/badge/version-1.14.1-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-1.15-blue?style=for-the-badge)
 ![Languages](https://img.shields.io/badge/languages-English%20%7C%20Magyar-orange?style=for-the-badge)
 
 **Quality-of-life tools for the browser game [The West](https://www.the-west.net/).** One userscript that fixes annoying parts of the market, adds useful fields to the top bar, and helps you keep track of your deals. Every feature can be switched off individually in the settings.
@@ -79,6 +79,9 @@ A *Cheapest offers* bar under the search box of the *Buy offers* tab loads the f
 In the details popup of a product you see its **market price**: your hourly farming rate (default $8000/h, configurable) divided by the number of products you find in an hour-long job. Open any job window once so the script learns your product bonus; the highest value seen per product is cached, so prices are available without opening job windows again. Works together with TW Inventory Reloaded.
 
 ![Market price in the product popup](screenshots/market-price.png)
+
+### Updates
+- **Update notice** – once an hour the script reads the version number from the script file on GitHub. If a newer version exists, a small message appears below the top bar with an **Update** button (opens the install page of your userscript manager) and **Not now** (hides it for a day). Nothing is sent; it can be switched off in the settings. The userscript manager may ask once to allow the connection to `raw.githubusercontent.com`.
 
 ### Settings & languages
 Open the settings with the gear-puzzle button added to the right-hand menu (or from the Tampermonkey menu). Switch features on and off and set your hourly rate. The script is available in **English** and **Hungarian (Magyar)**. The language follows the game's language automatically; you can override it in the settings. Changes apply after reloading the game.

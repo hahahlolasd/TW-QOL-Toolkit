@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West QOL Toolkit
 // @namespace    local.thewest.qoltoolkit
-// @version      1.14.1
+// @version      1.15
 // @homepageURL  https://github.com/hahahlolasd/TW-QOL-Toolkit
 // @updateURL    https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
 // @downloadURL  https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
@@ -13,6 +13,8 @@
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_registerMenuCommand
+// @grant        GM_xmlhttpRequest
+// @connect      raw.githubusercontent.com
 // ==/UserScript==
 
 (function () {
@@ -69,6 +71,9 @@
       { key: 'npcTimerSmooth', title: 'Smooth bandit countdown', text: 'The game refreshes the bandit cooldown timers only every 2 seconds, so they freeze and then skip seconds. This refreshes them every second.' },
       { key: 'duelCashWarn', title: 'Cash warning before a duel', text: 'Asks for confirmation before a duel is added to your job queue while you carry cash.' },
       { key: 'duelCashLimit', type: 'number', min: 0, def: 0, title: 'Cash limit for the warning', text: 'No warning while the cash in your hands is at most this amount. 0 warns whenever you carry any cash.' }
+    ] },
+    { group: 'Updates', items: [
+      { key: 'updateNotice', title: 'Update notice', text: 'Checks once an hour whether a new version of the toolkit is available on GitHub and shows a small message with an update link. Only the version number in the script file on GitHub is read; nothing is sent.' }
     ] }
   ];
   const defaults = {};
@@ -146,6 +151,13 @@
  "Total in envelopes": "Összesen a borítékokban",
  "Together": "Együtt",
  "Maximum": "Maximum",
+ "Updates": "Frissítések",
+ "Update notice": "Frissítési értesítés",
+ "Checks once an hour whether a new version of the toolkit is available on GitHub and shows a small message with an update link. Only the version number in the script file on GitHub is read; nothing is sent.": "Óránként ellenőrzi, hogy elérhető-e az eszköztár új verziója a GitHubon, és egy kis üzenetben megmutatja a frissítési hivatkozást. Csak a GitHubon lévő szkriptfájl verziószámát olvassa; semmit nem küld.",
+ "New version available": "Új verzió érhető el",
+ "The West QOL Toolkit %1 is available (you have %2).": "A The West QOL Toolkit %1 verziója elérhető (a tiéd: %2).",
+ "Update": "Frissítés",
+ "Not now": "Most nem",
  "Bandit cooldown fix": "Bandita-várakozás javítása",
  "After a bandit duel the game locks other bandits again that were ready or nearly ready (it reuses outdated timers). This keeps their real cooldowns. It only changes the order of the answer the game already received; it sends nothing and skips no cooldown.": "Egy bandita elleni párbaj után a játék újra zárolja a többi, már kész vagy majdnem kész banditát (elavult időzítőket használ újra). Ez meghagyja a valódi várakozásukat. Csak a játék által már megkapott válasz sorrendjét módosítja; nem küld semmit, és nem hagy ki várakozást.",
  "Bid again as highest bidder": "Újralicitálás, ha te vagy a legmagasabb licitáló",
@@ -3324,10 +3336,104 @@
   }
 
   // ======================================================================================================
+  // MODULE: notice when a new version of the toolkit is available
+  // ======================================================================================================
+  function moduleUpdateNotice() {
+    const RAW = 'https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js';
+    const CHECK_KEY = 'twQol_updateCheck_v1';   // { last: time of the last check, seen: newest version found, hideVer, hideUntil }
+    const EVERY = 60 * 60 * 1000;               // at most one check per hour
+    const HIDE_FOR = 24 * 60 * 60 * 1000;       // "Not now" hides the notice for a day
+    const BOX_ID = 'twqol_update_notice';
+
+    const read = function () {
+      try { const raw = hasGM ? GM_getValue(CHECK_KEY, null) : localStorage.getItem(CHECK_KEY); const o = JSON.parse(raw); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+    };
+    const write = function (o) { try { const s = JSON.stringify(o); hasGM ? GM_setValue(CHECK_KEY, s) : localStorage.setItem(CHECK_KEY, s); } catch (e) {} };
+
+    const current = function () { try { return String(GM_info.script.version); } catch (e) { return ''; } };
+    // 1.14.1 > 1.14 > 1.9: compared part by part as numbers
+    const newer = function (a, b) {
+      const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+      for (let i = 0; i < Math.max(x.length, y.length); i++) {
+        const d = (x[i] || 0) - (y[i] || 0);
+        if (d) return d > 0;
+      }
+      return false;
+    };
+
+    function show(version) {
+      if (document.getElementById(BOX_ID) || !document.body) return;
+      const box = document.createElement('div');
+      box.id = BOX_ID;
+      box.style.cssText = 'position:fixed;left:50%;top:54px;transform:translateX(-50%);z-index:99999;max-width:420px;' +
+        'background:#e9dcbc;color:#3b2b17;border:2px solid #4c3a24;border-radius:4px;padding:8px 12px;' +
+        'box-shadow:0 2px 8px rgba(0,0,0,.55);font:12px/1.4 Arial,Verdana,sans-serif;text-align:center;';
+      const t = document.createElement('div');
+      t.style.cssText = 'font-weight:bold;margin-bottom:2px;';
+      t.textContent = T('New version available');
+      const m = document.createElement('div');
+      m.textContent = T('The West QOL Toolkit %1 is available (you have %2).', version, current());
+      const row = document.createElement('div');
+      row.style.cssText = 'margin-top:6px;';
+      const btn = function (label, extra) {
+        const b = document.createElement('a');
+        b.textContent = label;
+        b.style.cssText = 'display:inline-block;margin:0 4px;padding:2px 12px;border:1px solid #4c3a24;border-radius:3px;' +
+          'background:#c9ad78;color:#3b2b17;font-weight:bold;cursor:pointer;text-decoration:none;' + (extra || '');
+        return b;
+      };
+      const upd = btn(T('Update'));
+      upd.href = RAW;
+      upd.target = '_blank';
+      upd.rel = 'noopener';
+      upd.addEventListener('click', function () { setTimeout(function () { box.remove(); }, 200); });
+      const later = btn(T('Not now'));
+      later.addEventListener('click', function () {
+        const st = read(); st.hideVer = version; st.hideUntil = Date.now() + HIDE_FOR; write(st);
+        box.remove();
+      });
+      row.append(upd, later);
+      box.append(t, m, row);
+      document.body.appendChild(box);
+    }
+
+    function check() {
+      const st = read();
+      const now = Date.now();
+      // a version found earlier is shown again without asking GitHub again
+      const known = st.seen && newer(st.seen, current()) ? st.seen : null;
+      const hidden = function (v) { return st.hideVer === v && st.hideUntil > now; };
+      if (known && !hidden(known)) show(known);
+      if (st.last && now - st.last < EVERY) return;
+      if (typeof GM_xmlhttpRequest !== 'function') return;
+      st.last = now; write(st);
+      GM_xmlhttpRequest({
+        method: 'GET', url: RAW + '?t=' + now, timeout: 15000, headers: { 'Cache-Control': 'no-cache' },
+        onload: function (r) {
+          try {
+            if (r.status !== 200) return;
+            const m = /@version\s+(\d+(?:\.\d+)*)/.exec(String(r.responseText || '').slice(0, 4000));
+            if (!m) return;
+            const cur = read();
+            cur.seen = m[1]; write(cur);
+            if (newer(m[1], current()) && !(cur.hideVer === m[1] && cur.hideUntil > Date.now())) show(m[1]);
+          } catch (e) {}
+        },
+        onerror: function () {}, ontimeout: function () {}
+      });
+    }
+
+    return function () {
+      if (!cfg.updateNotice) return;
+      setTimeout(function () { try { check(); } catch (e) { console.warn('[The West QOL Toolkit] update check', e); } }, 6000);
+    };
+  }
+
+  // ======================================================================================================
   // START
   // ======================================================================================================
   function startAll() {
-    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn, moduleCheapListings, moduleRebid, moduleNpcCooldownFix, moduleEnvelopeBonds].forEach(function (m) {
+    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn, moduleCheapListings, moduleRebid, moduleNpcCooldownFix, moduleEnvelopeBonds, moduleUpdateNotice].forEach(function (m) {
       try { m(CORE)(); } catch (e) { console.error('[The West QOL Toolkit]', e); }
     });
     // settings button in the game's right-side menu column (where other scripts keep their buttons)
