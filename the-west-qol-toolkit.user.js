@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         The West QOL Toolkit
 // @namespace    local.thewest.qoltoolkit
-// @version      1.15
+// @version      1.16
 // @homepageURL  https://github.com/hahahlolasd/TW-QOL-Toolkit
 // @updateURL    https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
 // @downloadURL  https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js
@@ -71,6 +71,10 @@
       { key: 'npcTimerSmooth', title: 'Smooth bandit countdown', text: 'The game refreshes the bandit cooldown timers only every 2 seconds, so they freeze and then skip seconds. This refreshes them every second.' },
       { key: 'duelCashWarn', title: 'Cash warning before a duel', text: 'Asks for confirmation before a duel is added to your job queue while you carry cash.' },
       { key: 'duelCashLimit', type: 'number', min: 0, def: 0, title: 'Cash limit for the warning', text: 'No warning while the cash in your hands is at most this amount. 0 warns whenever you carry any cash.' }
+    ] },
+    { group: 'Equipment sets', items: [
+      { key: 'speedToggle', title: 'Speed set button', text: 'Adds a button under the Deals button that puts on your speed clothes set and, pressed again, the clothes you wore before (they are remembered, also after you log out). The button appears after you have chosen the speed set below and reloaded the game.' },
+      { key: 'speedSet', type: 'equipset', perWorld: true, title: 'Speed set', text: 'The set from the game\'s Equipment manager that the button puts on. Saved for this world only.' }
     ] },
     { group: 'Updates', items: [
       { key: 'updateNotice', title: 'Update notice', text: 'Checks once an hour whether a new version of the toolkit is available on GitHub and shows a small message with an update link. Only the version number in the script file on GitHub is read; nothing is sent.' }
@@ -158,6 +162,17 @@
  "The West QOL Toolkit %1 is available (you have %2).": "A The West QOL Toolkit %1 verziója elérhető (a tiéd: %2).",
  "Update": "Frissítés",
  "Not now": "Most nem",
+ "Equipment sets": "Felszerelés-szettek",
+ "Speed set button": "Gyorsasági szett gomb",
+ "Adds a button under the Deals button that puts on your speed clothes set and, pressed again, the clothes you wore before (they are remembered, also after you log out). The button appears after you have chosen the speed set below and reloaded the game.": "Egy gombot ad az Üzletek gomb alá, amely felveszi a gyorsasági ruhaszettedet, újra megnyomva pedig a korábban viselt ruháidat (ezeket megjegyzi, kijelentkezés után is). A gomb akkor jelenik meg, ha az alább kiválasztottad a gyorsasági szettet, és újratöltötted a játékot.",
+ "Speed set": "Gyorsasági szett",
+ "The set from the game's Equipment manager that the button puts on. Saved for this world only.": "A játék Felszerelés-kezelőjének az a szettje, amelyet a gomb felvesz. Csak ehhez a világhoz mentve.",
+ "(none)": "(nincs)",
+ "Back to your previous clothes": "Vissza a korábbi ruháidhoz",
+ "Put on the speed set \"%1\"": "A(z) \"%1\" gyorsasági szett felvétele",
+ "Choose your speed set in the QOL Toolkit settings first.": "Előbb válaszd ki a gyorsasági szettet a QOL Toolkit beállításaiban.",
+ "There is no previous set available: the toolkit does not know what you wore before the speed set.": "Nincs elérhető korábbi szett: az eszköztár nem tudja, mit viseltél a gyorsasági szett előtt.",
+ "Some of your previous items are no longer available: %1": "A korábbi tárgyaid egy része már nem elérhető: %1",
  "Bandit cooldown fix": "Bandita-várakozás javítása",
  "After a bandit duel the game locks other bandits again that were ready or nearly ready (it reuses outdated timers). This keeps their real cooldowns. It only changes the order of the answer the game already received; it sends nothing and skips no cooldown.": "Egy bandita elleni párbaj után a játék újra zárolja a többi, már kész vagy majdnem kész banditát (elavult időzítőket használ újra). Ez meghagyja a valódi várakozásukat. Csak a játék által már megkapott válasz sorrendjét módosítja; nem küld semmit, és nem hagy ki várakozást.",
  "Bid again as highest bidder": "Újralicitálás, ha te vagy a legmagasabb licitáló",
@@ -341,6 +356,27 @@
   }
   const pl = (n, one, many) => T(n === 1 ? one : many);
 
+  // ---- the saved equipment sets: the game loads them only when its Equipment manager is opened, so the toolkit asks for them
+  // the same way the manager does (one request) and stores them where the game keeps them ----
+  function loadEquipSets(cb) {
+    const EM = W.EquipManager;
+    const done = function () { try { cb(EM && Array.isArray(EM.list) ? EM.list : []); } catch (e) {} };
+    if (!EM || !W.Ajax || typeof W.Ajax.remoteCallMode !== 'function') return done();
+    try {
+      W.Ajax.remoteCallMode('inventory', 'show_equip', {}, function (d) {
+        try {
+          if (d && !d.error && Array.isArray(d.data)) {
+            EM.list = d.data;
+            if (d.max !== undefined) EM.max = d.max;
+            if (d.premium_max !== undefined) EM.premiumMax = d.premium_max;
+            if (d.hasPremium !== undefined) EM.hasPremium = d.hasPremium;
+          }
+        } catch (e) {}
+        done();
+      });
+    } catch (e) { done(); }
+  }
+
   // ---- settings that belong to one world only (the host name, e.g. hu1.the-west.hu), kept apart from the global settings ----
   const WORLD_KEY = 'twQol_worldsettings_v1';
   const worldSettings = (function () {
@@ -416,22 +452,32 @@
   })();
 
   // ---- one more slot in the wooden column of icon buttons beside the portrait (drawn from the game's own picture) ----
+  // Every call adds one more slot to the column and returns the top position (px) for the launcher that goes into it.
+  let slotCount = 0;
   function addColumnSlot() {
+    slotCount++;
+    const top = 111 + 26 * slotCount;
     const cc = document.getElementById('ui_character_container');
-    if (!cc || document.getElementById('twqol_strip')) return;
+    if (!cc) return top;
     const img = getComputedStyle(cc).backgroundImage;
-    if (!img || img === 'none') return;
+    if (!img || img === 'none') return top;
+    const old = document.getElementById('twqol_strip');
+    if (old) old.remove();                       // redrawn one slot longer
     const w = document.createElement('div');
     w.id = 'twqol_strip';
-    w.style.cssText = 'position:absolute;left:143px;top:111px;width:33px;height:54px;padding:0;margin:0;pointer-events:none;';
-    // two copies of a middle slot (the daily tasks slot's neighbour) and the closing edge
-    [[0, 26, 85], [26, 26, 85], [52, 2, 137]].forEach(function (a) {
+    w.style.cssText = 'position:absolute;left:143px;top:111px;width:33px;height:' + (26 * (slotCount + 1) + 2) + 'px;padding:0;margin:0;pointer-events:none;';
+    // copies of a middle slot (the daily tasks slot's neighbour) and the closing edge
+    const parts = [];
+    for (let i = 0; i <= slotCount; i++) parts.push([26 * i, 26, 85]);
+    parts.push([26 * (slotCount + 1), 2, 137]);
+    parts.forEach(function (a) {
       const d = document.createElement('div');
       d.style.cssText = 'position:absolute;left:0;top:' + a[0] + 'px;width:33px;height:' + a[1] + 'px;padding:0;margin:0;' +
         'background-image:' + img + ';background-repeat:no-repeat;background-position:-143px -' + a[2] + 'px;';
       w.appendChild(d);
     });
     cc.insertBefore(w, cc.firstChild);   // below the game's own buttons
+    return top;
   }
 
   // ---- launcher buttons next to the character icons ----
@@ -442,7 +488,7 @@
     const ROW = o.row !== undefined ? o.row : -300;
     const normalBg = 'linear-gradient(#3f2916,#755331)';
     const hoverBg = 'linear-gradient(#52361d,#8a6339)';
-    const iconCss = o.icon ? o.icon + ',' : '';
+    let curIcon = o.icon || '';
     const b = document.createElement('div');
     b.id = o.id;
     b.className = 'char_links';
@@ -461,11 +507,12 @@
       'background-repeat:no-repeat;background-position:center,0 0;background-size:17px 17px,100% 100%;' +
       'padding:0;margin:0;box-sizing:border-box;text-align:center;font:bold 15px/19px Arial,sans-serif;color:#f1dfb5;';
     if (o.glyph) inner.textContent = o.glyph;
-    inner.style.backgroundImage = o.icon ? iconCss + normalBg : normalBg;
+    inner.style.backgroundImage = curIcon ? curIcon + ',' + normalBg : normalBg;
     b.appendChild(inner);
+    b.twqolSetIcon = function (ic) { curIcon = ic || ''; inner.style.backgroundImage = curIcon ? curIcon + ',' + normalBg : normalBg; };
     const setHover = function (on) {
       b.style.backgroundPosition = (on ? '-25px ' : '0px ') + ROW + 'px';
-      inner.style.backgroundImage = (o.icon ? iconCss : '') + (on ? hoverBg : normalBg);
+      inner.style.backgroundImage = (curIcon ? curIcon + ',' : '') + (on ? hoverBg : normalBg);
     };
     b.addEventListener('mouseenter', function () { setHover(true); });
     b.addEventListener('mouseleave', function () { setHover(false); });
@@ -525,6 +572,18 @@
           });
           sel.val(cfg[it.key]).on('change', function () { cfg[it.key] = this.value; saveCfg(); markChanged(); });
           txt.append(sel.css('margin-top', '4px'));
+        } else if (it.type === 'equipset') {
+          const sel = $('<select class="qs_num" style="width:auto;max-width:260px;text-align:left;height:22px"></select>');
+          sel.append($('<option></option>').attr('value', '').text(T('(none)')));
+          const fill = function (list) {
+            list.slice().sort(function (a, b) { return String(a.name).toUpperCase() < String(b.name).toUpperCase() ? -1 : 1; })
+              .forEach(function (e) { if (!sel.find('option[value="' + e.equip_manager_id + '"]').length) sel.append($('<option></option>').attr('value', String(e.equip_manager_id)).text(e.name)); });
+            sel.val(getWorld(it.key));
+          };
+          fill(Array.isArray(W.EquipManager && W.EquipManager.list) ? W.EquipManager.list : []);
+          loadEquipSets(fill);
+          sel.val(getWorld(it.key)).on('change', function () { setWorld(it.key, this.value); markChanged(); });
+          txt.append(sel.css('margin-top', '4px'));
         } else if (it.type === 'text') {
           const inp = $('<input type="text" class="qs_num" maxlength="30" style="width:170px;text-align:left">').val(getWorld(it.key)).attr('placeholder', T(it.ph));
           inp.on('input change', function () { setWorld(it.key, this.value); markChanged(); });
@@ -576,7 +635,7 @@
   }
   try { if (typeof GM_registerMenuCommand === 'function') GM_registerMenuCommand(T('The West QOL Toolkit settings'), function () { openSettings(); }); } catch (e) {}
 
-  const CORE = { W, cfg, market, makeLauncher, addColumnSlot, openSettings };
+  const CORE = { W, cfg, market, makeLauncher, addColumnSlot, openSettings, loadEquipSets };
 
   // ======================================================================================================
   // MODULE: market fixes
@@ -2320,9 +2379,9 @@
 
   // ---------- launcher button next to the HP / energy bars ----------
   function addLauncher() {
-    CORE.addColumnSlot();
+    const top = CORE.addColumnSlot();
     CORE.makeLauncher({
-      id: 'ft_launcher', top: 137, row: -200,
+      id: 'ft_launcher', top: top, row: -200,
       tip: cfg.dealsCustomers ? 'The West Deals' : T('Bookkeeper'),
       click: toggleWindow
     });
@@ -3336,6 +3395,140 @@
   }
 
   // ======================================================================================================
+  // MODULE: speed set button (under the Deals button): speed clothes <-> the clothes worn before
+  // ======================================================================================================
+  function moduleSpeedSet(CORE) {
+    const SLOTS = ['head', 'body', 'foot', 'left_arm', 'right_arm', 'animal', 'neck', 'yield', 'pants', 'belt'];
+    const svg = function (path) {
+      return 'url("data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="#f1dfb5" d="' + path + '"/></svg>') + '")';
+    };
+    const ICON_SPEED = svg('M4 18l8.5-6L4 6v12zm9-12v12l8.5-6L13 6z');   // fast forward
+    const ICON_BACK = svg('M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z');   // history (back)
+    // the clothes worn before are kept per world and character, so they are still known after a new login
+    const KEY = function () { return 'twQol_speedset_v1_' + location.hostname + '_' + (W.Character && W.Character.playerId); };
+    const load = function () {
+      try { const raw = hasGM ? GM_getValue(KEY(), null) : localStorage.getItem(KEY()); const o = raw ? JSON.parse(raw) : null; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; }
+    };
+    const save = function (o) { try { const t = JSON.stringify(o); hasGM ? GM_setValue(KEY(), t) : localStorage.setItem(KEY(), t); } catch (e) {} };
+    const msg = function (text, type) { try { new W.UserMessage(text, type || W.UserMessage.TYPE_HINT).show(); } catch (e) {} };
+
+    const worn = function () {
+      const o = {};
+      SLOTS.forEach(function (s) { const w = W.Wear && W.Wear.wear && W.Wear.wear[s]; o[s] = w && w.obj ? w.obj.item_id : 0; });
+      return o;
+    };
+    const itemsOf = function (e) { const o = {}; SLOTS.forEach(function (s) { o[s] = e[s] || 0; }); return o; };
+    const same = function (a, b) { return SLOTS.every(function (s) { return (a[s] || 0) === (b[s] || 0); }); };
+    const sets = function () { return W.EquipManager && Array.isArray(W.EquipManager.list) ? W.EquipManager.list : []; };
+    const speedSet = function () {
+      const id = getWorld('speedSet');
+      return id ? sets().filter(function (e) { return String(e.equip_manager_id) === id; })[0] || null : null;
+    };
+    const speedWorn = function () { const e = speedSet(); return !!e && same(itemsOf(e), worn()); };
+    const itemName = function (id) { try { return W.ItemManager.get(id).name; } catch (e) { return String(id); } };
+
+    function waitFor(cond, ms, cb) {
+      const t0 = Date.now();
+      (function poll() {
+        let ok = false;
+        try { ok = cond(); } catch (e) {}
+        if (ok || Date.now() - t0 > ms) return cb(ok);
+        setTimeout(poll, 150);
+      })();
+    }
+
+    // put the clothes in "prev" back on: a saved set that matches exactly is switched to in one step,
+    // otherwise the items are put on (or taken off) one by one with the game's own functions
+    function restore(prev, done) {
+      const match = sets().filter(function (e) { return same(itemsOf(e), prev); })[0];
+      if (match) {
+        W.EquipManager.switchEquip(match.equip_manager_id);
+        return waitFor(function () { return same(worn(), prev); }, 8000, function (ok) { done(ok, []); });
+      }
+      const missing = [];
+      const queue = SLOTS.filter(function (s) { return (worn()[s] || 0) !== (prev[s] || 0); });
+      (function next() {
+        const s = queue.shift();
+        if (!s) return done(missing.length === 0, missing);
+        const want = prev[s] || 0;
+        if (!want) {
+          W.Wear.uncarry(s);
+        } else {
+          const it = W.Bag.getItemByItemId(want);
+          if (!it) { missing.push(want); return next(); }
+          W.Wear.carry(it);
+        }
+        waitFor(function () { return (worn()[s] || 0) === want; }, 6000, function (ok) { if (!ok && want) missing.push(want); next(); });
+      })();
+    }
+
+    let btn = null, busy = false;
+    function refresh() {
+      if (!btn) return;
+      const e = speedSet();
+      btn.style.display = e ? '' : 'none';
+      if (!e) return;
+      const on = speedWorn();
+      const icon = on ? ICON_BACK : ICON_SPEED;
+      if (btn.__twIcon !== icon) { btn.__twIcon = icon; btn.twqolSetIcon(icon); }
+      const tip = on ? T('Back to your previous clothes') : T('Put on the speed set "%1"', e.name);
+      if (btn.__twTip !== tip) {
+        btn.__twTip = tip;
+        try { btn._mpopup.text = tip; } catch (er) { btn.title = tip; }
+      }
+    }
+
+    function click() {
+      if (busy) return;
+      const e = speedSet();
+      if (!e) { msg(T('Choose your speed set in the QOL Toolkit settings first.')); return; }
+      busy = true;
+      const finish = function () { busy = false; refresh(); };
+      if (!speedWorn()) {
+        const st = load();
+        st.prev = worn();                          // remembered before anything changes, so it survives a logout
+        save(st);
+        W.EquipManager.switchEquip(e.equip_manager_id);
+        waitFor(speedWorn, 8000, function (ok) {
+          if (!ok) { const s2 = load(); delete s2.prev; save(s2); }   // nothing changed (the game shows its own message)
+          finish();
+        });
+        return;
+      }
+      const st = load();
+      if (!st.prev) {
+        msg(T('There is no previous set available: the toolkit does not know what you wore before the speed set.'));
+        return finish();
+      }
+      restore(st.prev, function (ok, missing) {
+        const s2 = load(); delete s2.prev; save(s2);
+        if (missing.length) msg(T('Some of your previous items are no longer available: %1', missing.map(itemName).join(', ')), W.UserMessage.TYPE_ERROR);
+        finish();
+      });
+    }
+
+    function start() {
+      let tries = 0;
+      const timer = setInterval(function () {
+        tries++;
+        if (W.EquipManager && W.Wear && W.Bag && W.Bag.loaded && W.Character && W.Character.playerId && W.UserMessage &&
+            document.getElementById('ui_character_container')) {
+          clearInterval(timer);
+          if (!getWorld('speedSet')) return;       // nothing chosen (yet)
+          CORE.loadEquipSets(function () {
+            if (!speedSet()) return;               // the chosen set does not exist any more
+            const top = CORE.addColumnSlot();
+            btn = CORE.makeLauncher({ id: 'twqol_speed_launcher', top: top, icon: ICON_SPEED, tip: T('Speed set'), click: click });
+            refresh();
+            setInterval(refresh, 1000);
+          });
+        } else if (tries > 240) clearInterval(timer);
+      }, 500);
+    }
+    return function () { if (cfg.speedToggle) start(); };
+  }
+
+  // ======================================================================================================
   // MODULE: notice when a new version of the toolkit is available
   // ======================================================================================================
   function moduleUpdateNotice() {
@@ -3433,7 +3626,7 @@
   // START
   // ======================================================================================================
   function startAll() {
-    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn, moduleCheapListings, moduleRebid, moduleNpcCooldownFix, moduleEnvelopeBonds, moduleUpdateNotice].forEach(function (m) {
+    [moduleMarketFixer, moduleTopBar, moduleDeals, moduleSpeedSet, moduleFairPrice, moduleSellHelper, moduleNotiBar, moduleMarketTabs, moduleConfirmSale, moduleDuelWarn, moduleCheapListings, moduleRebid, moduleNpcCooldownFix, moduleEnvelopeBonds, moduleUpdateNotice].forEach(function (m) {
       try { m(CORE)(); } catch (e) { console.error('[The West QOL Toolkit]', e); }
     });
     // settings button in the game's right-side menu column (where other scripts keep their buttons)

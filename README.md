@@ -1,7 +1,7 @@
 # The West QOL Toolkit
 
 [![Install](https://img.shields.io/badge/Install-Tampermonkey%20userscript-brightgreen?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/hahahlolasd/TW-QOL-Toolkit/main/the-west-qol-toolkit.user.js)
-![Version](https://img.shields.io/badge/version-1.15-blue?style=for-the-badge)
+![Version](https://img.shields.io/badge/version-1.16-blue?style=for-the-badge)
 ![Languages](https://img.shields.io/badge/languages-English%20%7C%20Magyar-orange?style=for-the-badge)
 
 **Quality-of-life tools for the browser game [The West](https://www.the-west.net/).** One userscript that fixes annoying parts of the market, adds useful fields to the top bar, and helps you keep track of your deals. Every feature can be switched off individually in the settings.
@@ -79,6 +79,9 @@ A *Cheapest offers* bar under the search box of the *Buy offers* tab loads the f
 In the details popup of a product you see its **market price**: your hourly farming rate (default $8000/h, configurable) divided by the number of products you find in an hour-long job. Open any job window once so the script learns your product bonus; the highest value seen per product is cached, so prices are available without opening job windows again. Works together with TW Inventory Reloaded.
 
 ![Market price in the product popup](screenshots/market-price.png)
+
+### Equipment sets
+- **Speed set button** – a button under the Deals button (fast-forward icon) puts on your speed clothes set. The button then turns into a "back" button (history icon) that puts on the clothes you wore before. Pick the speed set in the settings (a list of the sets saved in the game's Equipment manager). The clothes you wore before are remembered per world and character, also after you log out. If the speed set is worn and nothing is remembered (for example you put it on by hand), you get a notice that there is no previous set. The button only shows up once a speed set is chosen; the choice is saved for each world separately.
 
 ### Updates
 - **Update notice** – once an hour the script reads the version number from the script file on GitHub. If a newer version exists, a small message appears below the top bar with an **Update** button (opens the install page of your userscript manager) and **Not now** (hides it for a day). Nothing is sent; it can be switched off in the settings. The userscript manager may ask once to allow the connection to `raw.githubusercontent.com`.
